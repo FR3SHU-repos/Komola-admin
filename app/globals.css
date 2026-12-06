@@ -306,3 +306,6 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   .action-row, .action-row > * { width: 100%; }
   .purchase-context { display: grid; gap: 8px; }
 }
+
+.status-published { background: var(--success-soft); color: var(--success); }
+.status-cancelled { background: var(--surface-muted); color: var(--muted); }
