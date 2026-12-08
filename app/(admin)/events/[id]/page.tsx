@@ -138,8 +138,12 @@ function AdminEventEditor({ event, onSaved, onError }: { event: EventReviewDetai
       const nextLayoutUrl = layoutFile ? await uploadEventMedia(layoutFile, event.id, "layout") : layoutImageUrl;
       const copy = await updateAdminEvent(event.id, { name, description, venueName, venueAddress, coverImageUrl: nextCoverUrl, layoutImageUrl: nextLayoutUrl });
       if (!copy.success) { onError(copy.message || "The event details could not be saved."); return; }
-      const dateResult = await updateAdminEventDays(event.id, days);
-      if (!dateResult.success) { onError(dateResult.message || "The event dates could not be saved."); return; }
+      const originalDays = event.days.map(({ date, opens, closes }) => ({ date, opens, closes }));
+      const nextDays = days.map(({ date, opens, closes }) => ({ date, opens, closes }));
+      if (JSON.stringify(originalDays) !== JSON.stringify(nextDays)) {
+        const dateResult = await updateAdminEventDays(event.id, days);
+        if (!dateResult.success) { onError(dateResult.message || "The event dates could not be saved."); return; }
+      }
       setCoverImageUrl(nextCoverUrl);
       setLayoutImageUrl(nextLayoutUrl);
       setCoverFile(null);
