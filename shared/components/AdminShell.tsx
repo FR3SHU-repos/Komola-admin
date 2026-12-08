@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Activity, AlertTriangle, BarChart3, Boxes, Building2, CalendarDays, ChevronRight, Download, FileClock, Gift, Globe2, LayoutDashboard, LineChart, LogOut, Menu, PackageSearch, ShieldAlert, ShieldCheck, UserRoundCog, Users, X } from "lucide-react";
+import { Activity, AlertTriangle, BarChart3, Bell, Boxes, Building2, CalendarDays, ChevronRight, Download, FileClock, Gift, Globe2, LayoutDashboard, LineChart, LogOut, Menu, PackageSearch, ShieldAlert, ShieldCheck, UserRoundCog, Users, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { adminBootstrap, clearAdminBootstrapCache, type AdminBootstrap } from "@/shared/lib/api/admin";
 import { createAuthBrowserClient } from "@/shared/lib/supabase/auth-client";
@@ -20,6 +20,7 @@ const coreNav = [
   { href: "/reconciliation", label: "Reconciliation", icon: AlertTriangle },
   { href: "/audit", label: "Audit log", icon: FileClock },
   { href: "/alerts", label: "Alerts", icon: ShieldAlert },
+  { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/fraud", label: "Fraud signals", icon: ShieldAlert },
   { href: "/exports", label: "Exports", icon: Download },
   { href: "/performance", label: "Performance", icon: LineChart },
