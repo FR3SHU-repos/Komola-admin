@@ -3,6 +3,7 @@ import { adminListQuery, operationQuery } from "./query";
 import type { AdminAlert, AdminAuditEvent, AdminBusinessLocation, AdminBuyer, AdminBuyerDetail, AdminRegister, AdminSeller, AdminSignal, AdminSignalResult, BuyerInsights, BuyerWallet, InventoryAnalytics, InventoryCategoryDetails, ListedProduct, OperationsList, OperationsSummary, ProductCategory, ReconciliationResult, RewardorCampaign, RewardorPerformance, SellerPerformance, SellerSnapshot } from "./types";
 
 export function rewardorCampaigns(params: { search?: string; status?: string; campaignType?: string; limit?: number; offset?: number } = {}, init: RequestInit = {}): Promise<ApiResult<OperationsList<RewardorCampaign>>> { return request(`admin/reward-campaigns${operationQuery(params)}`, init); }
+export function unpublishRewardorCampaign(id: string): Promise<ApiResult<{ id: string; status: string }>> { return request(`admin/reward-campaigns/${encodeURIComponent(id)}/unpublish`, { method: "POST" }); }
 export function operationsSummary(days = 30): Promise<ApiResult<OperationsSummary>> { return request(`admin/operations/summary?days=${days}`); }
 export type OperationQuery = { search?: string; category?: string; location?: string; sellerType?: string; status?: string; limit?: number; offset?: number; days?: number };
 export function operationProducts(params: OperationQuery = {}): Promise<ApiResult<OperationsList<ListedProduct> & { category?: string }>> { return request(`admin/operations/products${operationQuery(params)}`); }
