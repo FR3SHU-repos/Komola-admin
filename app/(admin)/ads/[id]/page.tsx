@@ -12,6 +12,11 @@ import { uploadAdBanner } from "@/shared/lib/supabase/event-media";
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 const emptyAd: AdInput = { advertiser: "", title: "", description: "", imageUrl: "", websiteUrl: "", instagram: "", whatsapp: "", youtube: "", links: [], placeName: "", address: "", mapUrl: "", startsOn: "", endsOn: "", draft: false, eventIds: [] };
 
+function eventDateRange(eventIds: string[], events: EventReviewItem[]): Partial<Pick<AdInput, "startsOn" | "endsOn">> {
+  const dates = events.filter((event) => eventIds.includes(event.id)).flatMap((event) => event.days.map((day) => day.date)).sort();
+  return dates.length ? { startsOn: dates[0], endsOn: dates[dates.length - 1] } : {};
+}
+
 export default function AdPage() {
   const { id } = useParams<{ id: string }>();
   const isNew = id === "new";
@@ -46,7 +51,11 @@ function AdForm({ ad }: { ad: AdminAd | null }) {
     void eventReviews({ status: "published", limit: 100 }).then((result) => {
       if (!active) return;
       setEventsLoading(false);
-      if (result.success && result.data) setEvents(result.data.items);
+      if (result.success && result.data) {
+        const items = result.data.items;
+        setEvents(items);
+        setForm((current) => ({ ...current, ...eventDateRange(current.eventIds, items) }));
+      }
       else setEventsError(result.message || "Approved events could not be loaded.");
     }).catch(() => {
       if (!active) return;
@@ -61,6 +70,7 @@ function AdForm({ ad }: { ad: AdminAd | null }) {
   const set = <K extends keyof AdInput>(key: K, value: AdInput[K]) => setForm((current) => ({ ...current, [key]: value }));
   const nameOf = (eventId: string) => events.find((event) => event.id === eventId)?.name ?? ad?.events.find((event) => event.id === eventId)?.name ?? "Event";
   const candidates = events.filter((event) => !form.eventIds.includes(event.id) && event.name.toLowerCase().includes(eventSearch.trim().toLowerCase())).slice(0, 8);
+  const chooseEvents = (eventIds: string[]) => setForm((current) => ({ ...current, eventIds, ...eventDateRange(eventIds, events) }));
 
   async function save(draft: boolean) {
     setBusy(true); setMessage(null);
@@ -132,18 +142,18 @@ function AdForm({ ad }: { ad: AdminAd | null }) {
             <div>
               <div className="caption" style={{ fontWeight: 800, marginBottom: 6 }}>Events</div>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {form.eventIds.map((eventId) => <span key={eventId} className="pill">{nameOf(eventId)} <button type="button" aria-label={`Remove ${nameOf(eventId)}`} style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }} onClick={() => set("eventIds", form.eventIds.filter((value) => value !== eventId))}><X size={12} /></button></span>)}
+                {form.eventIds.map((eventId) => <span key={eventId} className="pill">{nameOf(eventId)} <button type="button" aria-label={`Remove ${nameOf(eventId)}`} style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }} onClick={() => chooseEvents(form.eventIds.filter((value) => value !== eventId))}><X size={12} /></button></span>)}
                 {form.eventIds.length === 0 && <span className="caption">No events picked yet.</span>}
               </div>
               <input className="text-input" style={{ width: "100%", marginTop: 8 }} value={eventSearch} onChange={(e) => setEventSearch(e.target.value)} placeholder="Search approved events to add" aria-label="Search approved events" />
               <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
-                {eventsLoading ? <span className="caption">Loading approved events…</span> : eventsError ? <span className="caption" style={{ color: "#B42318" }}>{eventsError}</span> : candidates.length === 0 ? <span className="caption">{eventSearch.trim() ? "No approved event matches." : "All approved events are already selected."}</span> : candidates.map((event) => <button key={event.id} type="button" className="secondary-button" style={{ justifyContent: "space-between", textAlign: "left" }} onClick={() => { set("eventIds", [...form.eventIds, event.id]); setEventSearch(""); }}><span><Plus size={12} /> {event.name}</span><span className="caption">{event.venueName}</span></button>)}
+                {eventsLoading ? <span className="caption">Loading approved events…</span> : eventsError ? <span className="caption" style={{ color: "#B42318" }}>{eventsError}</span> : candidates.length === 0 ? <span className="caption">{eventSearch.trim() ? "No approved event matches." : "All approved events are already selected."}</span> : candidates.map((event) => <button key={event.id} type="button" className="secondary-button" style={{ justifyContent: "space-between", textAlign: "left" }} onClick={() => { chooseEvents([...form.eventIds, event.id]); setEventSearch(""); }}><span><Plus size={12} /> {event.name}</span><span className="caption">{event.venueName}</span></button>)}
               </div>
-              <small className="caption">Only approved events can be picked. The ad shows on each event page and in its stall search.</small>
+              <small className="caption">Only approved events can be picked. The ad runs for the entire selected event and shows on its event page and stall search.</small>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-              <label className="form-label">Starts<input className="text-input" type="date" value={form.startsOn} onChange={(e) => set("startsOn", e.target.value)} /></label>
-              <label className="form-label">Ends<input className="text-input" type="date" value={form.endsOn} min={form.startsOn} onChange={(e) => set("endsOn", e.target.value)} /></label>
+              <label className="form-label">Starts<input className="text-input" type="date" value={form.startsOn} readOnly aria-readonly="true" /></label>
+              <label className="form-label">Ends<input className="text-input" type="date" value={form.endsOn} readOnly aria-readonly="true" /></label>
             </div>
           </section>
 
