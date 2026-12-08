@@ -10,7 +10,7 @@ import { adminAd, createAd, deleteAd, eventReviews, updateAd, type AdInput, type
 import { uploadAdBanner } from "@/shared/lib/supabase/event-media";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
-const emptyAd: AdInput = { advertiser: "", title: "", description: "", imageUrl: "", websiteUrl: "", instagram: "", whatsapp: "", youtube: "", links: [], placeName: "", address: "", mapUrl: "", startsOn: "", endsOn: "", draft: false, eventIds: [] };
+const emptyAd: AdInput = { advertiser: "", title: "", description: "", imageUrl: "", websiteUrl: "", instagram: "", whatsapp: "", youtube: "", links: [], placeName: "", address: "", mapUrl: "", startsOn: "", endsOn: "", displayCount: 1, draft: false, eventIds: [] };
 
 function eventDateRange(eventIds: string[], events: EventReviewItem[]): Partial<Pick<AdInput, "startsOn" | "endsOn">> {
   const dates = events.filter((event) => eventIds.includes(event.id)).flatMap((event) => event.days.map((day) => day.date)).sort();
@@ -36,7 +36,7 @@ export default function AdPage() {
 
 function AdForm({ ad }: { ad: AdminAd | null }) {
   const router = useRouter();
-  const [form, setForm] = useState<AdInput>(ad ? { advertiser: ad.advertiser, title: ad.title, description: ad.description, imageUrl: ad.imageUrl, websiteUrl: ad.websiteUrl, instagram: ad.instagram, whatsapp: ad.whatsapp, youtube: ad.youtube, links: ad.links, placeName: ad.placeName, address: ad.address, mapUrl: ad.mapUrl, startsOn: ad.startsOn, endsOn: ad.endsOn, draft: ad.draft, eventIds: ad.events.map((event) => event.id) } : { ...emptyAd, startsOn: today(), endsOn: today() });
+  const [form, setForm] = useState<AdInput>(ad ? { advertiser: ad.advertiser, title: ad.title, description: ad.description, imageUrl: ad.imageUrl, websiteUrl: ad.websiteUrl, instagram: ad.instagram, whatsapp: ad.whatsapp, youtube: ad.youtube, links: ad.links, placeName: ad.placeName, address: ad.address, mapUrl: ad.mapUrl, startsOn: ad.startsOn, endsOn: ad.endsOn, displayCount: ad.displayCount || 1, draft: ad.draft, eventIds: ad.events.map((event) => event.id) } : { ...emptyAd, startsOn: today(), endsOn: today() });
   const [events, setEvents] = useState<EventReviewItem[]>([]);
   const [eventSearch, setEventSearch] = useState("");
   const [eventsLoading, setEventsLoading] = useState(true);
@@ -111,6 +111,12 @@ function AdForm({ ad }: { ad: AdminAd | null }) {
             <label className="form-label">Title<input className="text-input" value={form.title} maxLength={100} onChange={(e) => set("title", e.target.value)} /><small>Shown on the card. Keep it under 60 characters.</small></label>
             <label className="form-label">Description<input className="text-input" value={form.description} maxLength={500} onChange={(e) => set("description", e.target.value)} /></label>
             <label className="form-label">Banner image<input className="text-input" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => pickFile(e.target.files?.[0] ?? null)} /><small>{file ? file.name : "16:9, at least 1200 × 675. JPG, PNG or WebP, up to 10 MB."}</small></label>
+          </section>
+
+          <section className="card" style={{ padding: 20, display: "grid", gap: 12 }}>
+            <h2 style={{ margin: 0, fontSize: 15 }}>Rotation</h2>
+            <label className="form-label">Times paid per tranche<input className="text-input" type="number" min={1} max={100} step={1} value={form.displayCount} onChange={(e) => set("displayCount", Math.max(1, Math.min(100, Number(e.target.value) || 1)))} /></label>
+            <small className="caption">Each paid placement is shown for 30 seconds. After all paid placements have shown once, the tranche repeats until the event ends.</small>
           </section>
 
           <section className="card" style={{ padding: 20, display: "grid", gap: 12 }}>

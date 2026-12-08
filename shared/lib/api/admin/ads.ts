@@ -19,6 +19,7 @@ export type AdminAd = {
   mapUrl: string;
   startsOn: string;
   endsOn: string;
+  displayCount: number;
   draft: boolean;
   status: AdStatus;
   events: AdEventRef[];
