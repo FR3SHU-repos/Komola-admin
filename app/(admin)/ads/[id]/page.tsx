@@ -34,6 +34,8 @@ function AdForm({ ad }: { ad: AdminAd | null }) {
   const [form, setForm] = useState<AdInput>(ad ? { advertiser: ad.advertiser, title: ad.title, description: ad.description, imageUrl: ad.imageUrl, websiteUrl: ad.websiteUrl, instagram: ad.instagram, whatsapp: ad.whatsapp, youtube: ad.youtube, links: ad.links, placeName: ad.placeName, address: ad.address, mapUrl: ad.mapUrl, startsOn: ad.startsOn, endsOn: ad.endsOn, draft: ad.draft, eventIds: ad.events.map((event) => event.id) } : { ...emptyAd, startsOn: today(), endsOn: today() });
   const [events, setEvents] = useState<EventReviewItem[]>([]);
   const [eventSearch, setEventSearch] = useState("");
+  const [eventsLoading, setEventsLoading] = useState(true);
+  const [eventsError, setEventsError] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
   const [busy, setBusy] = useState(false);
@@ -41,7 +43,16 @@ function AdForm({ ad }: { ad: AdminAd | null }) {
 
   useEffect(() => {
     let active = true;
-    void eventReviews({ status: "published", limit: 100 }).then((result) => { if (active && result.success && result.data) setEvents(result.data.items); });
+    void eventReviews({ status: "published", limit: 100 }).then((result) => {
+      if (!active) return;
+      setEventsLoading(false);
+      if (result.success && result.data) setEvents(result.data.items);
+      else setEventsError(result.message || "Approved events could not be loaded.");
+    }).catch(() => {
+      if (!active) return;
+      setEventsLoading(false);
+      setEventsError("Approved events could not be loaded.");
+    });
     return () => { active = false; };
   }, []);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
@@ -125,9 +136,9 @@ function AdForm({ ad }: { ad: AdminAd | null }) {
                 {form.eventIds.length === 0 && <span className="caption">No events picked yet.</span>}
               </div>
               <input className="text-input" style={{ width: "100%", marginTop: 8 }} value={eventSearch} onChange={(e) => setEventSearch(e.target.value)} placeholder="Search approved events to add" aria-label="Search approved events" />
-              {eventSearch.trim() && <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-                {candidates.length === 0 ? <span className="caption">No approved event matches.</span> : candidates.map((event) => <button key={event.id} type="button" className="secondary-button" onClick={() => { set("eventIds", [...form.eventIds, event.id]); setEventSearch(""); }}><Plus size={12} /> {event.name}</button>)}
-              </div>}
+              <div style={{ display: "grid", gap: 8, marginTop: 10 }}>
+                {eventsLoading ? <span className="caption">Loading approved events…</span> : eventsError ? <span className="caption" style={{ color: "#B42318" }}>{eventsError}</span> : candidates.length === 0 ? <span className="caption">{eventSearch.trim() ? "No approved event matches." : "All approved events are already selected."}</span> : candidates.map((event) => <button key={event.id} type="button" className="secondary-button" style={{ justifyContent: "space-between", textAlign: "left" }} onClick={() => { set("eventIds", [...form.eventIds, event.id]); setEventSearch(""); }}><span><Plus size={12} /> {event.name}</span><span className="caption">{event.venueName}</span></button>)}
+              </div>
               <small className="caption">Only approved events can be picked. The ad shows on each event page and in its stall search.</small>
             </div>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
