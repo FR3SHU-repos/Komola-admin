@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, CalendarDays, Check } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, Save, Users } from "lucide-react";
 import { useCallback, useState } from "react";
 import { ErrorNotice, LoadingState, PageHeader, StatusBadge, formatDate } from "@/shared/components/AdminPrimitives";
 import { useAsyncPage } from "@/shared/hooks/useAsyncPage";
-import { approveEvent, eventReview, sendBackEvent, type EventReviewDetail } from "@/shared/lib/api/admin";
+import { approveEvent, eventReview, sendBackEvent, updateAdminEvent, updateAdminEventDays, type EventDay, type EventReviewDetail } from "@/shared/lib/api/admin";
 
 const checklist = ["Looks like a real event", "Dates and venue are clear", "Photos and description are suitable", "Organizer can be reached"];
 const sendBackReasons = ["Dates unclear", "Venue missing", "Photos unsuitable", "Description unclear", "Looks like spam", "Other"];
@@ -54,6 +54,11 @@ function ReviewBody({ event, onDecided }: { event: EventReviewDetail; onDecided:
       <PageHeader kicker="Event approval" title={event.name} description={`Organizer: ${event.organizerName}`} action={<StatusBadge value={event.status} />} />
       {message && <div className={`notice notice-${message.kind}`} role={message.kind === "danger" ? "alert" : "status"} style={{ marginTop: 18 }}>{message.text}</div>}
       {event.status === "rejected" && event.reviewNote && <div className="notice notice-warning" style={{ marginTop: 18 }}>Sent back with: {event.reviewNote}</div>}
+      <section className="metric-grid" style={{ marginTop: 18 }}>
+        <div className="metric-card"><div className="metric-label"><span>Stalls entered</span><Users size={16} /></div><div className="metric-value">{event.metrics.sellerCount}</div><div className="metric-detail">{event.metrics.approvedSellerCount} approved</div></div>
+        <div className="metric-card"><div className="metric-label"><span>Buyers coming</span><Users size={16} /></div><div className="metric-value">{event.metrics.expectedPeople}</div><div className="metric-detail">{event.metrics.visitorPlans} visit plans</div></div>
+      </section>
+      <AdminEventEditor event={event} onSaved={onDecided} onError={(text) => setMessage({ kind: "danger", text })} />
       <div className="detail-grid">
         <div style={{ display: "grid", gap: 18, alignContent: "start" }}>
           <section className="card">
@@ -111,6 +116,43 @@ function ReviewBody({ event, onDecided }: { event: EventReviewDetail; onDecided:
       {sendingBack && <SendBackDialog eventID={event.id} onClose={() => setSendingBack(false)} onSent={() => { setSendingBack(false); setMessage({ kind: "success", text: "Event sent back to the organizer." }); onDecided(); }} />}
     </>
   );
+}
+
+function AdminEventEditor({ event, onSaved, onError }: { event: EventReviewDetail; onSaved: () => void; onError: (text: string) => void }) {
+  const [name, setName] = useState(event.name);
+  const [description, setDescription] = useState(event.description);
+  const [venueName, setVenueName] = useState(event.venueName);
+  const [venueAddress, setVenueAddress] = useState(event.venueAddress);
+  const [coverImageUrl, setCoverImageUrl] = useState(event.coverImageUrl ?? "");
+  const [layoutImageUrl, setLayoutImageUrl] = useState(event.layoutImageUrl ?? "");
+  const [days, setDays] = useState<EventDay[]>(event.days);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    setBusy(true);
+    const copy = await updateAdminEvent(event.id, { name, description, venueName, venueAddress, coverImageUrl, layoutImageUrl });
+    if (!copy.success) { setBusy(false); onError(copy.message || "The event details could not be saved."); return; }
+    const dateResult = await updateAdminEventDays(event.id, days);
+    setBusy(false);
+    if (!dateResult.success) { onError(dateResult.message || "The event dates could not be saved."); return; }
+    onSaved();
+  }
+
+  function setDay(index: number, patch: Partial<EventDay>) { setDays((current) => current.map((day, i) => i === index ? { ...day, ...patch } : day)); }
+
+  return <section className="card" style={{ marginTop: 18 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center" }}><div><h2 className="card-title">Edit event</h2><p className="caption">Admin changes publish immediately and do not send the event back through approval.</p></div><button className="primary-button" type="button" onClick={() => void save()} disabled={busy}><Save size={15} /> {busy ? "Saving…" : "Save changes"}</button></div>
+    <div className="form-grid" style={{ marginTop: 16 }}>
+      <label className="form-label">Name<input className="text-input" value={name} onChange={(e) => setName(e.target.value)} /></label>
+      <label className="form-label">Venue<input className="text-input" value={venueName} onChange={(e) => setVenueName(e.target.value)} /></label>
+      <label className="form-label" style={{ gridColumn: "1 / -1" }}>Description<textarea className="textarea" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
+      <label className="form-label">Address<input className="text-input" value={venueAddress} onChange={(e) => setVenueAddress(e.target.value)} /></label>
+      <label className="form-label">Cover/banner URL<input className="text-input" value={coverImageUrl} onChange={(e) => setCoverImageUrl(e.target.value)} placeholder="https://…" /></label>
+      <label className="form-label">Stall layout URL<input className="text-input" value={layoutImageUrl} onChange={(e) => setLayoutImageUrl(e.target.value)} placeholder="https://…" /></label>
+    </div>
+    <div className="subsection-title" style={{ marginTop: 18 }}>Dates and times</div>
+    <div style={{ display: "grid", gap: 8, marginTop: 10 }}>{days.map((day, index) => <div key={day.id ?? index} style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr", gap: 8 }}><input className="text-input" type="date" value={day.date} onChange={(e) => setDay(index, { date: e.target.value })} /><input className="text-input" type="time" value={day.opens} onChange={(e) => setDay(index, { opens: e.target.value })} /><input className="text-input" type="time" value={day.closes} onChange={(e) => setDay(index, { closes: e.target.value })} /></div>)}</div>
+  </section>;
 }
 
 function SendBackDialog({ eventID, onClose, onSent }: { eventID: string; onClose: () => void; onSent: () => void }) {

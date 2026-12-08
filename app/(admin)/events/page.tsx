@@ -51,7 +51,7 @@ function EventsTable({ result, status }: { result: EventReviewList; status: stri
   return (
     <div className="table-wrap">
       <table className="admin-table">
-        <thead><tr><th>Event</th><th>Organizer</th><th>Days</th><th>Venue</th><th>Status</th><th>Submitted</th><th /></tr></thead>
+        <thead><tr><th>Event</th><th>Organizer</th><th>Days</th><th>Venue</th><th>Stalls</th><th>Visitors</th><th>Status</th><th>Submitted</th><th /></tr></thead>
         <tbody>
           {result.items.map((item) => (
             <tr key={item.id}>
@@ -59,6 +59,8 @@ function EventsTable({ result, status }: { result: EventReviewList; status: stri
               <td>{item.organizerName}</td>
               <td><span className="pill"><CalendarDays size={12} /> {eventDaysLabel(item.days)}</span></td>
               <td>{item.venueName || "—"}</td>
+              <td>{item.metrics.approvedSellerCount} approved <span className="caption">({item.metrics.sellerCount} entered)</span></td>
+              <td>{item.metrics.expectedPeople} people <span className="caption">({item.metrics.visitorPlans} plans)</span></td>
               <td><StatusBadge value={item.status} /></td>
               <td>{formatDate(item.submittedAt ?? undefined)}</td>
               <td><Link className="table-link" href={`/events/${item.id}`}>Review</Link></td>

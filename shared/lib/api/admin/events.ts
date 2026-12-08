@@ -12,6 +12,7 @@ export type EventReviewItem = {
   submittedAt: string | null;
   reviewedAt?: string | null;
   days: EventDay[];
+  metrics: EventMetrics;
 };
 export type EventReviewList = { items: EventReviewItem[]; counts: Record<string, number> };
 export type EventReviewDetail = {
@@ -34,7 +35,9 @@ export type EventReviewDetail = {
   organizerSince: string;
   organizerEventsRun: number;
   photos: string[];
+  metrics: EventMetrics;
 };
+export type EventMetrics = { sellerCount: number; approvedSellerCount: number; visitorPlans: number; expectedPeople: number };
 export type EventDecisionInput = { note?: string; reasons?: string[] };
 
 function listQuery(params: { status?: string; limit?: number; offset?: number }) {
@@ -57,6 +60,12 @@ export function approveEvent(id: string, body: EventDecisionInput = {}): Promise
 }
 export function sendBackEvent(id: string, body: EventDecisionInput): Promise<ApiResult<EventReviewDetail>> {
   return request(`admin/event-reviews/${encodeURIComponent(id)}/send-back`, { method: "POST", body: JSON.stringify(body) });
+}
+export function updateAdminEvent(id: string, body: Record<string, unknown>): Promise<ApiResult<EventReviewDetail>> {
+  return request(`admin/events/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
+}
+export function updateAdminEventDays(id: string, days: EventDay[]): Promise<ApiResult<EventReviewDetail>> {
+  return request(`admin/events/${encodeURIComponent(id)}/days`, { method: "PUT", body: JSON.stringify({ days }) });
 }
 
 /** Short label for an event's days, for example "12–13 Dec" or "20 Dec". */
