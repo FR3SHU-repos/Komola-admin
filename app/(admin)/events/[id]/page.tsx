@@ -7,6 +7,7 @@ import { useCallback, useState } from "react";
 import { ErrorNotice, LoadingState, PageHeader, StatusBadge, formatDate } from "@/shared/components/AdminPrimitives";
 import { useAsyncPage } from "@/shared/hooks/useAsyncPage";
 import { approveEvent, eventReview, sendBackEvent, updateAdminEvent, updateAdminEventDays, type EventDay, type EventReviewDetail } from "@/shared/lib/api/admin";
+import { uploadEventMedia } from "@/shared/lib/supabase/event-media";
 
 const checklist = ["Looks like a real event", "Dates and venue are clear", "Photos and description are suitable", "Organizer can be reached"];
 const sendBackReasons = ["Dates unclear", "Venue missing", "Photos unsuitable", "Description unclear", "Looks like spam", "Other"];
@@ -125,17 +126,30 @@ function AdminEventEditor({ event, onSaved, onError }: { event: EventReviewDetai
   const [venueAddress, setVenueAddress] = useState(event.venueAddress);
   const [coverImageUrl, setCoverImageUrl] = useState(event.coverImageUrl ?? "");
   const [layoutImageUrl, setLayoutImageUrl] = useState(event.layoutImageUrl ?? "");
+  const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [layoutFile, setLayoutFile] = useState<File | null>(null);
   const [days, setDays] = useState<EventDay[]>(event.days);
   const [busy, setBusy] = useState(false);
 
   async function save() {
     setBusy(true);
-    const copy = await updateAdminEvent(event.id, { name, description, venueName, venueAddress, coverImageUrl, layoutImageUrl });
-    if (!copy.success) { setBusy(false); onError(copy.message || "The event details could not be saved."); return; }
-    const dateResult = await updateAdminEventDays(event.id, days);
-    setBusy(false);
-    if (!dateResult.success) { onError(dateResult.message || "The event dates could not be saved."); return; }
-    onSaved();
+    try {
+      const nextCoverUrl = coverFile ? await uploadEventMedia(coverFile, event.id, "cover") : coverImageUrl;
+      const nextLayoutUrl = layoutFile ? await uploadEventMedia(layoutFile, event.id, "layout") : layoutImageUrl;
+      const copy = await updateAdminEvent(event.id, { name, description, venueName, venueAddress, coverImageUrl: nextCoverUrl, layoutImageUrl: nextLayoutUrl });
+      if (!copy.success) { onError(copy.message || "The event details could not be saved."); return; }
+      const dateResult = await updateAdminEventDays(event.id, days);
+      if (!dateResult.success) { onError(dateResult.message || "The event dates could not be saved."); return; }
+      setCoverImageUrl(nextCoverUrl);
+      setLayoutImageUrl(nextLayoutUrl);
+      setCoverFile(null);
+      setLayoutFile(null);
+      onSaved();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "The event files could not be uploaded.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function setDay(index: number, patch: Partial<EventDay>) { setDays((current) => current.map((day, i) => i === index ? { ...day, ...patch } : day)); }
@@ -147,8 +161,8 @@ function AdminEventEditor({ event, onSaved, onError }: { event: EventReviewDetai
       <label className="form-label">Venue<input className="text-input" value={venueName} onChange={(e) => setVenueName(e.target.value)} /></label>
       <label className="form-label" style={{ gridColumn: "1 / -1" }}>Description<textarea className="textarea" value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <label className="form-label">Address<input className="text-input" value={venueAddress} onChange={(e) => setVenueAddress(e.target.value)} /></label>
-      <label className="form-label">Cover/banner URL<input className="text-input" value={coverImageUrl} onChange={(e) => setCoverImageUrl(e.target.value)} placeholder="https://…" /></label>
-      <label className="form-label">Stall layout URL<input className="text-input" value={layoutImageUrl} onChange={(e) => setLayoutImageUrl(e.target.value)} placeholder="https://…" /></label>
+      <label className="form-label">Cover/banner file<input className="text-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => setCoverFile(e.target.files?.[0] ?? null)} />{coverFile ? <small>{coverFile.name}</small> : coverImageUrl ? <small>Current file: <a className="table-link" href={coverImageUrl} target="_blank" rel="noreferrer">View</a></small> : <small>JPG, PNG, WebP, or PDF · max 10 MB</small>}</label>
+      <label className="form-label">Stall layout file<input className="text-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf" onChange={(e) => setLayoutFile(e.target.files?.[0] ?? null)} />{layoutFile ? <small>{layoutFile.name}</small> : layoutImageUrl ? <small>Current file: <a className="table-link" href={layoutImageUrl} target="_blank" rel="noreferrer">View</a></small> : <small>JPG, PNG, WebP, or PDF · max 10 MB</small>}</label>
     </div>
     <div className="subsection-title" style={{ marginTop: 18 }}>Dates and times</div>
     <div style={{ display: "grid", gap: 8, marginTop: 10 }}>{days.map((day, index) => <div key={day.id ?? index} style={{ display: "grid", gridTemplateColumns: "1.2fr 1fr 1fr", gap: 8 }}><input className="text-input" type="date" value={day.date} onChange={(e) => setDay(index, { date: e.target.value })} /><input className="text-input" type="time" value={day.opens} onChange={(e) => setDay(index, { opens: e.target.value })} /><input className="text-input" type="time" value={day.closes} onChange={(e) => setDay(index, { closes: e.target.value })} /></div>)}</div>
