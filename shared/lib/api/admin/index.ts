@@ -4,6 +4,7 @@ export * from "./analytics";
 export * from "./operations";
 export * from "./governance";
 export * from "./events";
+export * from "./ads";
 export * from "./notifications";
 
 import { adminBootstrap, createLocation, deleteLocation, editLocation, locations, organizations, privacyRequests, updateLocation, updateOrganization, updatePrivacyRequest } from "./access";
