@@ -58,6 +58,8 @@ The machine-readable contract is
 [`../go-api-backend/openapi/openapi.yaml`](../go-api-backend/openapi/openapi.yaml)
 and is also served by the API at `/openapi.yaml`; Swagger UI is available at
 `/docs`.
+Cross-application API boundary and authentication guidance is in
+[`../cross-platform-assets/common/API-INTEGRATION.md`](../cross-platform-assets/common/API-INTEGRATION.md).
 
 ## Local development
 
